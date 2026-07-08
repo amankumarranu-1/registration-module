@@ -1,0 +1,5 @@
+# Ignore build output
+/target/
+
+# Ignore VS Code workspace settings
+/.vscode/
