@@ -1,5 +1,7 @@
 package com.aman.registration.repository;
 
+import java.util.Optional;
+
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 
@@ -14,4 +16,6 @@ public interface UserRepository extends JpaRepository<UserEntity, Long> {
     boolean existsByPhoneNumber(String phoneNumber);
 
     boolean existsByUsername(String username);
+    
+    Optional<UserEntity> findByUsernameIgnoreCase(String username);
 }

@@ -1,5 +1,6 @@
 package com.aman.registration.service.impl;
 
+import com.aman.registration.dto.MatchDetails;
 import com.aman.registration.dto.UserRegistrationRequest;
 import com.aman.registration.entity.UserEntity;
 import com.aman.registration.repository.UserRepository;
@@ -7,6 +8,9 @@ import com.aman.registration.service.UserService;
 import java.util.Map;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
+
+import com.aman.registration.exception.DataMissMatchException;
+import com.aman.registration.exception.InvalidPasswordException;
 
 @Service
 public class UserServiceImpl implements UserService {
@@ -31,8 +35,8 @@ public class UserServiceImpl implements UserService {
 
         String[] parts = splitName(request.getName());
         String firstName = parts[0];
-        String middleName = parts[1];
-        String lastName = parts[2];
+        String middleName = parts[2].isBlank()||parts[2].isEmpty()?"":parts[1];
+        String lastName = parts[2].isBlank()||parts[2].isEmpty()?parts[1]:parts[2];
         String generatedPassword = generatePassword();
 
         UserEntity user = UserEntity.builder()
@@ -58,19 +62,41 @@ public class UserServiceImpl implements UserService {
     }
 
     @Override
-    public Map<String, Object> changePassword(String username, String newPassword) {
-        UserEntity user = userRepository.findAll().stream()
-                .filter(existing -> existing.getUsername().equalsIgnoreCase(username))
-                .findFirst()
-                .orElse(null);
+    public Map<String, Object> changePassword(String username,String oldPassword ,String newPassword) throws InvalidPasswordException {
+        UserEntity user = userRepository.findByUsernameIgnoreCase(username)
+            .orElseThrow(() -> new IllegalArgumentException("Incorrect Username/Password"));
 
-        if (user == null) {
-            throw new IllegalArgumentException("User not found");
+        if(!user.getPassword().equals(oldPassword)){
+            throw new InvalidPasswordException("Incorrect Old password");
         }
-
         user.setPassword(newPassword);
         userRepository.save(user);
         return Map.of("message", "Password updated successfully");
+    }
+   @Override
+    public Map<String, Object> matchDetails(MatchDetails details) throws DataMissMatchException, IllegalArgumentException {
+        UserEntity user = userRepository.findByUsernameIgnoreCase(details.getUsername())
+            .orElseThrow(() -> new IllegalArgumentException("Incorrect credentials or user not found."));
+
+        boolean hasPassword = details.getPassword() != null && !details.getPassword().isBlank();
+        boolean hasEmail    = details.getEmail() != null && !details.getEmail().isBlank();
+        boolean hasPhone    = details.getPhoneNumber() != null && !details.getPhoneNumber().isBlank();
+
+        if (hasPassword) {
+            if (!user.getPassword().equals(details.getPassword())) {
+                throw new InvalidPasswordException("Incorrect Username/Password");
+            }
+            return Map.of("message", true, "type", "CREDENTIAL_MATCH");
+        }
+
+        if (hasEmail && hasPhone) {
+            if (!user.getEmail().equalsIgnoreCase(details.getEmail().trim()) || 
+                !user.getPhoneNumber().equals(details.getPhoneNumber().trim())) {
+                throw new DataMissMatchException("Incorrect Email/PhoneNumber");
+            }
+            return Map.of("message", true, "type", "IDENTITY_MATCH");
+        }
+        throw new IllegalArgumentException("Invalid request payload combination provided for verification.");
     }
 
     @Override
